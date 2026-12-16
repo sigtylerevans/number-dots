@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Number Dots</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0a0a1a;
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    position: relative;
+    overflow: hidden;
+  }
+  .board-container {
+    position: relative;
+    width: min(90vw, 420px);
+    height: min(90vw, 420px);
+    background: rgba(255,255,255,0.05);
+    border-radius: 20px;
+    padding: 12px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+  }
+  .progress-frame {
+    position: absolute;
+    inset: -6px;
+    border-radius: 26px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .progress-frame::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 26px;
+    border: 6px solid transparent;
+    background: conic-gradient(from 0deg, #ffd700 var(--progress, 0%), transparent var(--progress, 0%)) border-box;
+    -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+  h1 {
+    font-size: 2.2rem;
+    margin-bottom: 8px;
+    background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 800;
+  }
+  .subtitle {
+    color: #a0aec0;
+    margin-bottom: 16px;
+    font-size: 0.95rem;
+  }
+  .stats {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 16px;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .stats span { color: #00d2ff; }
+  .board-container {
+    position: relative;
+    width: min(90vw, 420px);
+    height: min(90vw, 420px);
+    background: rgba(255,255,255,0.05);
+    border-radius: 20px;
+    padding: 12px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(6, 1fr);
+    gap: 6px;
+    width: 100%;
+    height: 100%;
+    position: relative;
+    z-index: 1;
+    touch-action: none;
+  }
+  .dot {
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: clamp(18px, 5vw, 28px);
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: transform 0.1s, box-shadow 0.1s;
+    position: relative;
+    touch-action: none;
+  }
+  .dot.selected {
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px #fff, 0 0 20px currentColor;
+    z-index: 2;
+  }
+  .dot.n1 { background: #ff6b6b; }
+  .dot.n2 { background: #4ecdc4; }
+  .dot.n3 { background: #45b7d1; }
+  .dot.n4 { background: #f9ca24; color: #333; }
+  .dot.n5 { background: #a55eea; }
+  #lines {
+    position: absolute;
+    top: 12px; left: 12px;
+    width: calc(100% - 24px);
+    height: calc(100% - 24px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .controls {
+    margin-top: 20px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  button {
+    background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+    border: none;
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 30px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,210,255,0.4);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  button:active { transform: scale(0.96); }
+  .message {
+    margin-top: 12px;
+    min-height: 1.4em;
+    color: #f9ca24;
+    font-weight: 600;
+    text-align: center;
+  }
+  .rules {
+    max-width: 420px;
+    margin-top: 24px;
+    background: rgba(255,255,255,0.06);
+    padding: 16px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: #cbd5e0;
+  }
+  .effect-text {
+    position: absolute;
+    font-size: 64px;
+    font-weight: 900;
+    text-align: center;
+    pointer-events: none;
+    animation: popText 1.2s ease-out forwards;
+    text-shadow: 0 0 20px currentColor, 0 0 40px currentColor;
+    z-index: 101;
+  }
+  .particle {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: particleFly 0.9s ease-out forwards;
+  }
+  .cross-flash {
+    position: absolute;
+    background: rgba(255,255,255,0.4);
+    pointer-events: none;
+    animation: flashCross 0.6s ease-out forwards;
+  }
+  @keyframes popText {
+    0% { transform: scale(0.3) translate(-50%, -50%); opacity: 0; }
+    30% { transform: scale(1.3) translate(-50%, -50%); opacity: 1; }
+    100% { transform: scale(1) translate(-50%, -80%); opacity: 0; }
+  }
+  @keyframes particleFly {
+    0% { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0.2); opacity: 0; }
+  }
+  @keyframes flashCross {
+    0% { opacity: 0.8; }
+    100% { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+  
+  </div>
+  <h1>Number Dots</h1>
+  <p class="subtitle">Connect matching numbers • Squares clear all • Ts clear row + column!</p>
+  
+  <button id="helpBtn" style="position:fixed;top:16px;right:16px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:20px;font-weight:bold;cursor:pointer;z-index:50;backdrop-filter:blur(4px);">?</button>
+
+  <div id="helpModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:#1a1a2e;border-radius:16px;padding:24px;max-width:380px;width:100%;color:#cbd5e0;line-height:1.6;position:relative;">
+      <button id="closeHelp" style="position:absolute;top:12px;right:12px;background:none;border:none;color:#fff;font-size:24px;cursor:pointer;">×</button>
+      <h2 style="color:#fff;margin-bottom:12px;font-size:1.4rem;">How to Play</h2>
+      <p>Drag across adjacent dots with the <em>same number</em> (horizontal or vertical only).<br><br>
+      Release to clear them. Longer chains = more points.<br><br>
+      <strong>Square</strong> (4 dots in a 2×2): Clears <em>all</em> dots of that number from the board!<br><br>
+      <strong>T shape</strong> (5 dots: horizontal 3 + vertical 3 sharing the center): When a T of the same number forms on the board, it <strong>automatically triggers</strong> and clears the <em>entire row and entire column</em> that cross at the T’s center!<br><br>
+      <strong>Chain of 10+</strong>: Extra +50 bonus points + special effect!<br><br>
+      Numbers fall down and new ones appear from the top.</p>
+    </div>
+  </div>
+  
+  <div class="stats">
+    <div>Score: <span id="score">0</span></div>
+    <div>Best: <span id="best">0</span></div>
+  </div>
+
+  <div class="board-container">
+    <div class="progress-frame" id="progressFrame"></div>
+    <svg id="lines"></svg>
+    <div id="board"></div>
+  </div>
+
+  <div class="message" id="message">Drag across same numbers</div>
+
+  <div class="controls">
+    <button onclick="newGame()">New Game</button>
+    <button onclick="toggleMode()">Mode: <span id="modeLabel">Endless</span></button>
+  </div>
+
+  <!-- Effect overlay -->
+  <div id="effectOverlay" style="position:fixed;inset:0;pointer-events:none;z-index:100;overflow:hidden;"></div>
+
+<script>
+const SIZE = 6;
+const NUMBERS = [1,2,3,4,5];
+const COLORS = {1:'#ff6b6b',2:'#4ecdc4',3:'#45b7d1',4:'#f9ca24',5:'#a55eea'};
+
+let grid = [];
+let selected = [];
+let isDragging = false;
+let score = 0;
+let best = parseInt(localStorage.getItem('numberDotsBest') || '0');
+let mode = 'endless'; // or 'timed'
+let timer = null;
+let timeLeft = 60;
+let lastThresholdIndex = -1;
+const THRESHOLDS = [100, 250, 500, 1000, 2500, 5000, 10000];
+
+function getNextThreshold() {
+  for (let i = 0; i < THRESHOLDS.length; i++) {
+    if (score < THRESHOLDS[i]) return { index: i, value: THRESHOLDS[i], prev: i === 0 ? 0 : THRESHOLDS[i-1] };
+  }
+  return { index: THRESHOLDS.length, value: THRESHOLDS[THRESHOLDS.length-1] * 2, prev: THRESHOLDS[THRESHOLDS.length-1] };
+}
+
+function updateFrame() {
+  const next = getNextThreshold();
+  const progress = Math.min(1, (score - next.prev) / (next.value - next.prev));
+  const frame = document.getElementById('progressFrame');
+  if (frame) {
+    frame.style.setProperty('--progress', (progress * 100) + '%');
+  }
+}
+
+function checkThreshold() {
+  const next = getNextThreshold();
+  if (next.index > lastThresholdIndex && score >= THRESHOLDS[0]) {
+    lastThresholdIndex = next.index - 1;
+    if (score >= THRESHOLDS[lastThresholdIndex]) {
+      messageEl.textContent = THRESHOLDS[lastThresholdIndex] + '! Frame complete!';
+      // Flash effect
+      const frame = document.getElementById('progressFrame');
+      if (frame) {
+        frame.style.filter = 'brightness(1.8)';
+        setTimeout(() => frame.style.filter = '', 400);
+      }
+    }
+  }
+  if (score === 0) lastThresholdIndex = -1;
+  updateFrame();
+}
+
+const boardEl = document.getElementById('board');
+const linesEl = document.getElementById('lines');
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const messageEl = document.getElementById('message');
+const modeLabel = document.getElementById('modeLabel');
+
+bestEl.textContent = best;
+
+function randNum() {
+  return NUMBERS[Math.floor(Math.random() * NUMBERS.length)];
+}
+
+function initGrid() {
+  grid = Array.from({length: SIZE}, () => Array.from({length: SIZE}, randNum));
+  selected = [];
+  render();
+  // Check for starting T
+  setTimeout(() => autoTriggerT(), 200);
+}
+
+function render() {
+  boardEl.innerHTML = '';
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const num = grid[r][c];
+      const div = document.createElement('div');
+      div.className = `dot n${num}`;
+      div.textContent = num;
+      div.dataset.r = r;
+      div.dataset.c = c;
+      if (selected.some(s => s.r === r && s.c === c)) {
+        div.classList.add('selected');
+      }
+      boardEl.appendChild(div);
+    }
+  }
+  drawLines();
+}
+
+function getCellCenter(r, c) {
+  const cell = boardEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+  if (!cell) return {x:0,y:0};
+  const rect = cell.getBoundingClientRect();
+  const boardRect = boardEl.getBoundingClientRect();
+  return {
+    x: rect.left - boardRect.left + rect.width/2,
+    y: rect.top - boardRect.top + rect.height/2
+  };
+}
+
+function drawLines() {
+  linesEl.innerHTML = '';
+  if (selected.length < 2) return;
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  const points = selected.map(s => {
+    const p = getCellCenter(s.r, s.c);
+    return `${p.x},${p.y}`;
+  }).join(' ');
+  path.setAttribute('points', points);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', '#ffffff');
+  path.setAttribute('stroke-width', '6');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('opacity', '0.9');
+  linesEl.appendChild(path);
+}
+
+function isAdjacent(a, b) {
+  const dr = Math.abs(a.r - b.r);
+  const dc = Math.abs(a.c - b.c);
+  return (dr === 1 && dc === 0) || (dr === 0 && dc === 1);
+}
+
+function isValidAdd(r, c) {
+  if (selected.some(s => s.r === r && s.c === c)) return false;
+  if (selected.length === 0) return true;
+  const last = selected[selected.length - 1];
+  if (grid[r][c] !== grid[last.r][last.c]) return false;
+  return isAdjacent(last, {r, c});
+}
+
+function startDrag(r, c) {
+  isDragging = true;
+  selected = [{r, c}];
+  render();
+}
+
+function addToPath(r, c) {
+  if (!isDragging) return;
+  if (isValidAdd(r, c)) {
+    selected.push({r, c});
+    render();
+  }
+}
+
+function endDrag() {
+  if (!isDragging) return;
+  isDragging = false;
+  if (selected.length >= 2) {
+    clearSelected();
+  } else {
+    selected = [];
+    render();
+  }
+}
+
+function isSquare() {
+  if (selected.length !== 4) return false;
+  const rs = [...new Set(selected.map(s => s.r))].sort((a,b)=>a-b);
+  const cs = [...new Set(selected.map(s => s.c))].sort((a,b)=>a-b);
+  if (rs.length !== 2 || cs.length !== 2) return false;
+  if (rs[1] - rs[0] !== 1 || cs[1] - cs[0] !== 1) return false;
+  return true;
+}
+
+function findAnyT() {
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const num = grid[r][c];
+      if (num === 0) continue;
+      // Check if this cell is the center of a T of the same number
+      // Stem down
+      if (r > 0 && c > 0 && c < SIZE-1 && r < SIZE-1 &&
+          grid[r-1][c-1] === num && grid[r-1][c] === num && grid[r-1][c+1] === num &&
+          grid[r][c] === num && grid[r+1][c] === num) {
+        return {r, c, num};
+      }
+      // Stem up
+      if (r < SIZE-1 && c > 0 && c < SIZE-1 && r > 0 &&
+          grid[r+1][c-1] === num && grid[r+1][c] === num && grid[r+1][c+1] === num &&
+          grid[r][c] === num && grid[r-1][c] === num) {
+        return {r, c, num};
+      }
+      // Stem right
+      if (c > 0 && r > 0 && r < SIZE-1 && c < SIZE-1 &&
+          grid[r-1][c-1] === num && grid[r][c-1] === num && grid[r+1][c-1] === num &&
+          grid[r][c] === num && grid[r][c+1] === num) {
+        return {r, c, num};
+      }
+      // Stem left
+      if (c < SIZE-1 && r > 0 && r < SIZE-1 && c > 0 &&
+          grid[r-1][c+1] === num && grid[r][c+1] === num && grid[r+1][c+1] === num &&
+          grid[r][c] === num && grid[r][c-1] === num) {
+        return {r, c, num};
+      }
+    }
+  }
+  return null;
+}
+
+function autoTriggerT() {
+  const t = findAnyT();
+  if (!t) return false;
+
+  const {r: cr, c: cc, num} = t;
+  let cleared = 0;
+  // Clear entire row and column
+  for (let c = 0; c < SIZE; c++) {
+    if (grid[cr][c] !== 0) { grid[cr][c] = 0; cleared++; }
+  }
+  for (let r = 0; r < SIZE; r++) {
+    if (grid[r][cc] !== 0) { grid[r][cc] = 0; cleared++; }
+  }
+  cleared--; // center was counted twice
+  const bonus = 20;
+  score += cleared + bonus;
+  scoreEl.textContent = score;
+  checkThreshold();
+  if (score > best) {
+    best = score;
+    bestEl.textContent = best;
+    localStorage.setItem('numberDotsBest', best);
+  }
+  messageEl.textContent = `AUTO T! Cleared row ${cr+1} + column ${cc+1}! +${cleared + bonus}`;
+  spawnEffect('t', cr, cc);
+  applyGravity();
+  refill();
+  render();
+  return true;
+}
+
+function spawnEffect(type, centerR, centerC) {
+  const overlay = document.getElementById('effectOverlay');
+  const boardRect = boardEl.getBoundingClientRect();
+  const cell = getCellCenter(centerR, centerC);
+  const absX = boardRect.left + cell.x;
+  const absY = boardRect.top + cell.y;
+
+  // Big text
+  const text = document.createElement('div');
+  text.className = 'effect-text';
+  text.textContent = type === 'square' ? 'SQUARE!' : type === 'chain' ? 'CHAIN!' : 'T!';
+  text.style.left = absX + 'px';
+  text.style.top = absY + 'px';
+  text.style.color = type === 'square' ? '#f9ca24' : type === 'chain' ? '#ff6b6b' : '#00d2ff';
+  overlay.appendChild(text);
+
+  // Particles
+  const color = type === 'square' ? '#f9ca24' : type === 'chain' ? '#ff6b6b' : '#00d2ff';
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.background = color;
+    p.style.left = absX + 'px';
+    p.style.top = absY + 'px';
+    const angle = (i / 18) * Math.PI * 2;
+    const dist = 60 + Math.random() * 80;
+    p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+    p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+    overlay.appendChild(p);
+  }
+
+  // For T: flash the row and column
+  if (type === 't') {
+    const rowFlash = document.createElement('div');
+    rowFlash.className = 'cross-flash';
+    rowFlash.style.left = boardRect.left + 'px';
+    rowFlash.style.top = (boardRect.top + cell.y - 20) + 'px';
+    rowFlash.style.width = boardRect.width + 'px';
+    rowFlash.style.height = '40px';
+    overlay.appendChild(rowFlash);
+
+    const colFlash = document.createElement('div');
+    colFlash.className = 'cross-flash';
+    colFlash.style.left = (boardRect.left + cell.x - 20) + 'px';
+    colFlash.style.top = boardRect.top + 'px';
+    colFlash.style.width = '40px';
+    colFlash.style.height = boardRect.height + 'px';
+    overlay.appendChild(colFlash);
+  }
+
+  setTimeout(() => overlay.innerHTML = '', 1200);
+}
+
+function clearSelected() {
+  const num = grid[selected[0].r][selected[0].c];
+  const isSq = isSquare();
+  let cleared = selected.length;
+  let bonus = 0;
+
+  if (isSq) {
+    // Clear all of this number
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (grid[r][c] === num) {
+          grid[r][c] = 0;
+          cleared++;
+        }
+      }
+    }
+    bonus = 15;
+    messageEl.textContent = `SQUARE! Cleared all ${num}s! +${cleared + bonus}`;
+    // Approximate center of square
+    const avgR = selected.reduce((s, x) => s + x.r, 0) / 4;
+    const avgC = selected.reduce((s, x) => s + x.c, 0) / 4;
+    spawnEffect('square', Math.round(avgR), Math.round(avgC));
+  } else if (selected.length >= 10) {
+    for (const s of selected) {
+      grid[s.r][s.c] = 0;
+    }
+    bonus = 50;
+    messageEl.textContent = `CHAIN! ${cleared} × ${num} +50 bonus!`;
+    const mid = selected[Math.floor(selected.length / 2)];
+    spawnEffect('chain', mid.r, mid.c);
+  } else {
+    for (const s of selected) {
+      grid[s.r][s.c] = 0;
+    }
+    messageEl.textContent = `Cleared ${cleared} × ${num}`;
+  }
+
+  score += cleared + bonus;
+  scoreEl.textContent = score;
+  checkThreshold();
+  if (score > best) {
+    best = score;
+    bestEl.textContent = best;
+    localStorage.setItem('numberDotsBest', best);
+  }
+
+  selected = [];
+  applyGravity();
+  refill();
+  render();
+  // Auto-trigger any T that formed
+  setTimeout(() => {
+    if (autoTriggerT()) {
+      setTimeout(() => { messageEl.textContent = 'Keep going!'; }, 1400);
+    } else {
+      setTimeout(() => { if (messageEl.textContent.includes('Cleared') || messageEl.textContent.includes('SQUARE') || messageEl.textContent.includes('T!')) messageEl.textContent = 'Keep going!'; }, 1600);
+    }
+  }, 100);
+}
+
+function applyGravity() {
+  for (let c = 0; c < SIZE; c++) {
+    let write = SIZE - 1;
+    for (let r = SIZE - 1; r >= 0; r--) {
+      if (grid[r][c] !== 0) {
+        grid[write][c] = grid[r][c];
+        if (write !== r) grid[r][c] = 0;
+        write--;
+      }
+    }
+  }
+}
+
+function refill() {
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (grid[r][c] === 0) {
+        grid[r][c] = randNum();
+      }
+    }
+  }
+}
+
+function newGame() {
+  score = 0;
+  scoreEl.textContent = 0;
+  messageEl.textContent = 'Drag across same numbers';
+  initGrid();
+  if (mode === 'timed') startTimer();
+}
+
+function toggleMode() {
+  mode = mode === 'endless' ? 'timed' : 'endless';
+  modeLabel.textContent = mode === 'endless' ? 'Endless' : 'Timed 60s';
+  newGame();
+}
+
+function startTimer() {
+  clearInterval(timer);
+  timeLeft = 60;
+  timer = setInterval(() => {
+    timeLeft--;
+    messageEl.textContent = `Time: ${timeLeft}s`;
+    if (timeLeft <= 0) {
+      clearInterval(timer);
+      messageEl.textContent = `Time's up! Final score: ${score}`;
+      isDragging = false;
+    }
+  }, 1000);
+}
+
+// Event handling optimized for Safari iOS
+function getDotFromPoint(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return el?.closest('.dot');
+}
+
+function handleStart(e) {
+  e.preventDefault();
+  const point = e.touches ? e.touches[0] : e;
+  const dot = getDotFromPoint(point.clientX, point.clientY);
+  if (!dot) return;
+  if (e.pointerId) boardEl.setPointerCapture(e.pointerId);
+  startDrag(+dot.dataset.r, +dot.dataset.c);
+}
+
+function handleMove(e) {
+  if (!isDragging) return;
+  e.preventDefault();
+  const point = e.touches ? e.touches[0] : e;
+  const dot = getDotFromPoint(point.clientX, point.clientY);
+  if (dot) addToPath(+dot.dataset.r, +dot.dataset.c);
+}
+
+function handleEnd(e) {
+  e.preventDefault();
+  endDrag();
+}
+
+// Pointer events (primary)
+boardEl.addEventListener('pointerdown', handleStart);
+boardEl.addEventListener('pointermove', handleMove);
+boardEl.addEventListener('pointerup', handleEnd);
+boardEl.addEventListener('pointercancel', handleEnd);
+
+// Touch events (extra for Safari)
+boardEl.addEventListener('touchstart', handleStart, {passive: false});
+boardEl.addEventListener('touchmove', handleMove, {passive: false});
+boardEl.addEventListener('touchend', handleEnd, {passive: false});
+boardEl.addEventListener('touchcancel', handleEnd, {passive: false});
+
+// Mouse fallback
+boardEl.addEventListener('mousedown', handleStart);
+boardEl.addEventListener('mousemove', handleMove);
+document.addEventListener('mouseup', handleEnd);
+
+// Init
+initGrid();
+
+// Help modal
+document.getElementById('helpBtn').addEventListener('click', () => {
+  document.getElementById('helpModal').style.display = 'flex';
+});
+document.getElementById('closeHelp').addEventListener('click', () => {
+  document.getElementById('helpModal').style.display = 'none';
+});
+document.getElementById('helpModal').addEventListener('click', (e) => {
+  if (e.target.id === 'helpModal') document.getElementById('helpModal').style.display = 'none';
+});
+</script>
+</body>
+</html>
